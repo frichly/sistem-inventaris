@@ -22,7 +22,21 @@
         .animate-fade-in {
             animation: fadeIn 0.25s ease-out forwards;
         }
-    </style>
+    </style> 
+     
+
+
+
+
+
+
+     <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#4f46e5">
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js');
+    }
+  </script>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
 
