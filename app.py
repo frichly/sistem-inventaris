@@ -974,6 +974,49 @@ def render_page(content_template, title, active_page="", **context):
 # ==============================================================================
 # 5. ROUTES / ENDPOINTS APLIKASI
 # ==============================================================================
+     # ================= TAMBAHAN FITUR PWA (INSTALL APP) =================
+@app.route("/manifest.json")
+def pwa_manifest():
+    import json
+    manifest = {
+        "name": "InvenGuard - Sistem Inventaris Terpadu",
+        "short_name": "InvenGuard",
+        "start_url": "/",
+        "display": "standalone",
+        "background_color": "#0f172a",
+        "theme_color": "#4f46e5",
+        "icons": [
+            {
+                "src": "/icon.svg",
+                "sizes": "any",
+                "type": "image/svg+xml",
+                "purpose": "any maskable"
+            }
+        ]
+    }
+    return app.response_class(
+        response=json.dumps(manifest),
+        status=200,
+        mimetype="application/manifest+json"
+    )
+
+@app.route("/sw.js")
+def pwa_sw():
+    js_code = """
+    self.addEventListener('install', (e) => { self.skipWaiting(); });
+    self.addEventListener('fetch', (e) => { e.respondWith(fetch(e.request)); });
+    """
+    return app.response_class(response=js_code, status=200, mimetype="application/javascript")
+
+@app.route("/icon.svg")
+def pwa_icon():
+    svg_code = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+      <rect width="512" height="512" rx="110" fill="#4f46e5"/>
+      <path d="M256 112L384 184v144l-128 72-128-72V184l128-72z" fill="none" stroke="#ffffff" stroke-width="28" stroke-linejoin="round"/>
+      <path d="M128 184l128 72 128-72M256 256v144" fill="none" stroke="#ffffff" stroke-width="28" stroke-linejoin="round"/>
+    </svg>"""
+    return app.response_class(response=svg_code, status=200, mimetype="image/svg+xml")
+# ====================================================================
 @app.route("/login", methods=["GET", "POST"])
 def login():
     """Halaman autentikasi pengguna."""
