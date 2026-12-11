@@ -9,6 +9,9 @@ Stack         : Python 3 + Flask + SQLite
 import os
 import secrets
 import sqlite3
+import hashlib
+import hmac
+import base64
 from datetime import datetime
 from functools import wraps
 from flask import (
@@ -21,7 +24,49 @@ from flask import (
     session,
     url_for,
 )
-from werkzeug.security import check_password_hash, generate_password_hash
+
+
+def generate_password_hash(password):
+    """Membuat hash kata sandi PBKDF2 tanpa dependensi tambahan."""
+    iterations = 600_000
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, iterations)
+    return (
+        f"pbkdf2:sha256:{iterations}$"
+        f"{base64.b64encode(salt).decode()}$"
+        f"{base64.b64encode(digest).decode()}"
+    )
+
+
+def check_password_hash(password_hash, password):
+    """Memvalidasi hash aplikasi; mendukung format lama Werkzeug PBKDF2 dan Scrypt."""
+    try:
+        method, salt_b64, digest_b64 = password_hash.rsplit("$", 2)
+        salt = base64.b64decode(salt_b64)
+        expected = base64.b64decode(digest_b64)
+
+        if method.startswith("pbkdf2:sha256:"):
+            iterations = int(method.rsplit(":", 1)[1])
+            actual = hashlib.pbkdf2_hmac(
+                "sha256", password.encode(), salt, iterations
+            )
+        elif method.startswith("scrypt:"):
+            parts = method.split(":")
+            n, r, p = int(parts[1]), int(parts[2]), int(parts[3])
+            actual = hashlib.scrypt(
+                password.encode(),
+                salt=salt,
+                n=n,
+                r=r,
+                p=p,
+                dklen=len(expected),
+            )
+        else:
+            return False
+
+        return hmac.compare_digest(actual, expected)
+    except (ValueError, TypeError, OverflowError, base64.binascii.Error):
+        return False
 
 # ==============================================================================
 # 1. KONFIGURASI APLIKASI & KEAMANAN (NO HARD-CODED SECRETS)
@@ -1286,7 +1331,30 @@ def internal_error(error):
 # ==============================================================================
 init_db()
 
-if __name__ == "__main__":
+@app.route("/admin")
+@login_required
+def admin_panel():
+    if session.get("role") != "admin":
+        html_denied = f"""
+        <div class="max-w-lg mx-auto mt-12 bg-white p-8 rounded-2xl border-t-4 border-rose-600 shadow-lg text-center">
+            <h1 class="text-2xl font-bold text-rose-600 mb-2">403 - ACCESS DENIED</h1>
+            <p class="text-slate-700 text-sm mb-4">Maaf, akun Anda (<strong>Staff</strong>) tidak memiliki hak akses untuk halaman Administrator (<code>/admin</code>).</p>
+            <a href="{url_for('dashboard')}" class="inline-block bg-indigo-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl">Kembali ke Dashboard</a>
+        </div>
+        """
+        return render_template_string(BASE_TEMPLATE, title="403 Access Denied", active_page="", content=html_denied), 403
+
+    html_ok = f"""
+    <div class="max-w-lg mx-auto mt-12 bg-white p-8 rounded-2xl border-t-4 border-emerald-600 shadow-lg text-center">
+        <h1 class="text-2xl font-bold text-emerald-600 mb-2">HALAMAN ADMINISTRATOR</h1>
+        <p class="text-slate-700 text-sm mb-4">Selamat datang, <strong>Admin</strong>!</p>
+        <a href="{url_for('dashboard')}" class="inline-block bg-emerald-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl">Kembali ke Dashboard</a>
+    </div>
+    """
+    return render_template_string(BASE_TEMPLATE, title="Halaman Administrator", active_page="", content=html_ok), 200
+
+if __name__ == "__main__": 
+        
     port = int(os.environ.get("PORT", 5000))
     debug_mode = os.environ.get("FLASK_DEBUG", "False").lower() == "true"
     app.run(host="0.0.0.0", port=port, debug=debug_mode)
