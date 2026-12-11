@@ -1,0 +1,17 @@
+# Mencegah file sensitif, database lokal, dan cache masuk ke dalam Docker Image
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+.env
+*.db
+*.sqlite3
+data/
+.git/
+.gitignore
+.vscode/
+.idea/
+.DS_Store
+README.md
